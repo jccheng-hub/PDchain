@@ -78,7 +78,7 @@ bool_opts=(
     help                                                        
 )
 
-nbr_count="9999"
+nbr_count="50"
 
 default_vals () {
     [[ ${#val_opts[@]} -ge 1 ]] && {
@@ -111,7 +111,7 @@ done
 
 # Initialize
 inpdbs=(${args[@]:1})
-mets="mp_dst mp_dev rog_ala fc_dst fc_dev clash fc_compact mp_fc_dst nbr_count_used"
+mets="mp_dst mp_dev rog_ala fc_dst fc_dev clash fc_compact mp_fc_dst nbr_count_used face_neighbors"
 
 # >>> gawk_script >>> {{{
 gawk_script='
@@ -131,6 +131,8 @@ gawk_script='
             split(chri, a) ; for (i in a) foc_chri[a[i]] = 1
             split(resn, a) ; for (i in a) foc_resn[a[i]] = 1
         }
+
+        delete all ; delete foc ; delete nfc
     }
     
     $1~/^('"${mets// /|}"')/ { next } 1
@@ -199,11 +201,73 @@ gawk_script='
             mp_fc_dst = pdst(mp, foc)  # Mean distance between midpoint and focus atoms
             print "mp_fc_dst " mp_fc_dst
     
+            face_neighbors = count_face_neighbors(foc, nfc)
+            print "face_neighbors " face_neighbors
+
             print "nbr_count_used " nbr_count  # Report nbr_count used for calculations
             delete foc ; delete nfc
         }
     }
+
+    function count_face_neighbors(obj1, obj2,
+                                  cln2, fin2, ch1, ri1, at1, ch2, ri2, at2, n)
+    {
+        # Returns number of obj1 neighbors in obj2 "facing" obj1.
+        # For a residue in obj2 to be counted as a face neighbor, it must fulfill
+        # the following criteria:
+        # - CB must be between 4 angstroms and 8 angstroms away from any obj1 atom
+        # - CA must be further away from that same obj1 atom than CB
+        # obj1: object 1 | obj[chain][resi][atom][1/2/3] = x/y/z
+        # obj2: object 2 | obj[chain][resi][atom][1/2/3] = x/y/z
+        
+        # Clean object2 and add poly-Ala
+        for (ch2 in obj2) for (ri2 in obj2[ch2]) {
+            if ("N" in obj2[ch2][ri2] && "CA" in obj2[ch2][ri2] && "C" in obj2[ch2][ri2]) {
+                cln2[ch2][ri2]["N"][1] = obj2[ch2][ri2]["N"][1]
+                cln2[ch2][ri2]["N"][2] = obj2[ch2][ri2]["N"][2]
+                cln2[ch2][ri2]["N"][3] = obj2[ch2][ri2]["N"][3]
+
+                cln2[ch2][ri2]["CA"][1] = obj2[ch2][ri2]["CA"][1]
+                cln2[ch2][ri2]["CA"][2] = obj2[ch2][ri2]["CA"][2]
+                cln2[ch2][ri2]["CA"][3] = obj2[ch2][ri2]["CA"][3]
+
+                cln2[ch2][ri2]["C"][1] = obj2[ch2][ri2]["C"][1]
+                cln2[ch2][ri2]["C"][2] = obj2[ch2][ri2]["C"][2]
+                cln2[ch2][ri2]["C"][3] = obj2[ch2][ri2]["C"][3]
+
+                add_cb(cln2[ch2][ri2])
+            }
+        }
+
+        # Find face neighbors
+        for (ch2 in cln2) for (ri2 in cln2[ch2]) {
+            for (ch1 in obj1) for (ri1 in obj1[ch1]) for (at1 in obj1[ch1][ri1]) {
+                dx = obj1[ch1][ri1][at1][1] - cln2[ch2][ri2]["CB"][1]
+                dy = obj1[ch1][ri1][at1][2] - cln2[ch2][ri2]["CB"][2]
+                dz = obj1[ch1][ri1][at1][3] - cln2[ch2][ri2]["CB"][3]
+                d_sq_cb = dx*dx + dy*dy + dz*dz
     
+                if (d_sq_cb > 16 && d_sq_cb <= 64) {
+                    dx = obj1[ch1][ri1][at1][1] - cln2[ch2][ri2]["CA"][1]
+                    dy = obj1[ch1][ri1][at1][2] - cln2[ch2][ri2]["CA"][2]
+                    dz = obj1[ch1][ri1][at1][3] - cln2[ch2][ri2]["CA"][3]
+                    d_sq_ca = dx*dx + dy*dy + dz*dz
+    
+                    if (d_sq_ca > d_sq_cb) {
+                        fin2[ch2][ri2]["CB"][1] = cln2[ch2][ri2]["CB"][1]
+                        fin2[ch2][ri2]["CB"][2] = cln2[ch2][ri2]["CB"][2]
+                        fin2[ch2][ri2]["CB"][3] = cln2[ch2][ri2]["CB"][3]
+                    }
+                }
+            }
+        }
+    
+        # Count number of face neighbors
+        n = 0
+        for (ch2 in fin2) for (ri2 in fin2[ch2]) { n++ }
+        return n
+    }
+
     function copy_array(orig, copy,    k) {
         delete copy
         for (k in orig) {
