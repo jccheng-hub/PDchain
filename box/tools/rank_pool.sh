@@ -156,13 +156,13 @@ for met in ${mets[@]} ; do
         echo "Eliminating designs with ${met[1]} score below ${met[2]}"
         filt+=($(
             grep -H "^${met[1]}" $indir/*.pdb 2>/dev/null |
-            awk -v i=${met[2]} '$2<=i{print$1}' | cut -d: -f1
+            awk -v i=${met[2]} '$2<i{print$1}' | cut -d: -f1
         ))
     elif [[ ${met[0]} =~ ^blw$ ]] ; then
         echo "Eliminating designs with ${met[1]} score above ${met[2]}"
         filt+=($(
             grep -H "^${met[1]}" $indir/*.pdb 2>/dev/null |
-            awk -v i=${met[2]} '$2>=i{print$1}' | cut -d: -f1
+            awk -v i=${met[2]} '$2>i{print$1}' | cut -d: -f1
         ))
     fi
     unset met
@@ -172,7 +172,7 @@ done
 pass=($indir/*.pdb)
 [[ -n $filt ]] && {
     filt=($(echo ${filt[@]} | sed 's| |\n|g' | sort -u))
-    echo "The following designs were filtered out: ${filt[@]}"
+    echo "A total of ${#filt[@]} designs were filtered out."
     newpass=($(
         echo ${pass[@]} ${filt[@]} | sed 's| |\n|g' | sort | uniq -u
     ))
