@@ -16,8 +16,6 @@ Parameters:
 
 Options:
   --append                  Add secondary structure info directly to input PDB
-                            Will have the following appended:
-                            ss_str, perc_loop, perc_helix, perc_sheet
   --fixedres [str]          Fixed residues in chain+resi format. If specified,
                             will return the secondary structure composition for
                             the fixed residues +/- the value for --fixedrange.
@@ -188,7 +186,7 @@ dss_disicl () {
         crd[$5][$6][$3][3] = $9  # z coordinate
     }
     
-    $1 !~ /(ss_str|perc_loop|perc_sheet|perc_helix|totres)$/ {
+    $1 !~ /(ss_str|perc_loop|perc_sheet|perc_helix|totres|ss_HE_ratio)$/ {
         lin[++l] = $0
     }
     
@@ -276,12 +274,16 @@ dss_disicl () {
             ss_perc[N] = 100 * (ss_count[N]+0) / totres
         }
     
+        # Calculate ss_HE_ratio
+        ss_HE_ratio = (ss_perc["E"] + 0 > 0) ? ss_perc["H"] / ss_perc["E"] : 9999
+
         # Output secondary structure composition
         print "perc_helix " ss_perc["H"]
         print "perc_sheet " ss_perc["E"]
         print "perc_loop " ss_perc["L"]
         print "ss_str " ss_str
         print "totres " totres
+        print "ss_HE_ratio " ss_HE_ratio
         delete ss_count ; delete ss_perc
 
         # If --fixedres was specified, then calculate / output ss composition for only fixed residues

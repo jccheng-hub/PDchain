@@ -32,6 +32,7 @@ Options:
   --nbr_count [float]       Number of residues closest to focus residues to
                             include as a neighbor set. Used for calculating
                             certain metrics involving focus residues.
+                            Uses all residues if not specified.
   --help                    Display this help and exit
 
 Metrics:
@@ -77,7 +78,7 @@ bool_opts=(
     help                                                        
 )
 
-nbr_count="50"
+nbr_count="9999"
 
 default_vals () {
     [[ ${#val_opts[@]} -ge 1 ]] && {
