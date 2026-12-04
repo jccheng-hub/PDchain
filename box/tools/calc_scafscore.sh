@@ -33,29 +33,21 @@ Options:
                             include as a neighbor set. Used for calculating
                             certain metrics involving focus residues.
                             Uses all residues if not specified.
-  --help                    Display this help and exit
+  --help                    Display this help and exit.
 
 Metrics:
-    mp_dst                  Average distance between the midpoint of non-focus
-                            atoms and all non-focus atoms.
-    mp_dev                  Standard deviation of atomic distances from midpoint
-                            of scaffold. Proxy for hollow cavity.
-    fc_dev                  Standard deviation of atomic distances from midpoint
-                            of focus residues. Only includes closest [nbr_count]
-                            residues from focus during calculation.
-    clash                   Number of atomic clashes between focus atoms and
-                            the poly-Ala backbone. Clash defined as <3 angstrom
-                            distance. Does not count same-chain clashes.
-    rog_ala                 Approximate radius of gyration. Treats all poly-Ala
+    rog_ala                 Unweighted radius of gyration. Treats all poly-Ala
                             heavy atoms as equal mass.
-    fc_compact              Applies ROG equation to each focus atom, then
-                            average those values. Only closest [nbr_count]
-                            non-focus atoms are included. Lower values mean that
-                            the non-focus atoms are more compact around focus
-                            atoms.
-    mp_fc_dst               Average distance between the midpoint of non-focus
-                            atoms and all focus atoms. A proxy metric for
-                            the positioning of focus residues.
+    clash                   Number of atomic clashes between focus atoms and
+                            the poly-Ala backbone.
+    face_neighbors          Number of neighboring residues facing focus atoms.
+                            To be counted as a face neighbor, a residue must:
+                            - have its projected CB be within 8 angstroms of
+                              any focus atom.
+                            - cannot have its projected CB be within 4 angstroms
+                              of any focus atom.
+                            - have it CA be further away than its projected CB
+                              relative to any focus atom.
 EOF
 }
 
@@ -112,13 +104,12 @@ done
 # Initialize
 inpdbs=(${args[@]:1})
 all_mets=(
-    rog_ala             clash               face_neighbors      face_clash_diff
+    rog_ala             clash               face_neighbors
 )
 mets="${all_mets[@]}"
 
 gawk_script='
     BEGINFILE {
-        nbr_count = '"$nbr_count"'
         if (!chri)    chri = "'"$chri"'"
         if (!resn)    resn = "'"$resn"'"
     
@@ -139,26 +130,16 @@ gawk_script='
     
     $1~/^('"${mets// /|}"')/ { next } 1
     
-    $1!~/^(ATOM|HETATM)$/ || $NF == "H" { next }
-    
-    {
-        all[$5][$6][$3][1] = $7
-        all[$5][$6][$3][2] = $8
-        all[$5][$6][$3][3] = $9
-        elem[$5][$6][$3] = $NF
-    }
-    
-    $5 $6 in foc_chri || $4 in foc_resn {
-        foc[$5][$6][$3][1] = $7
-        foc[$5][$6][$3][2] = $8
-        foc[$5][$6][$3][3] = $9
+    $1!~/^(ATOM|HETATM)$/ || $NF == "H" {
         next
-    }
-    
-    {
-        nfc[$5][$6][$3][1] = $7
-        nfc[$5][$6][$3][2] = $8
-        nfc[$5][$6][$3][3] = $9
+    } {
+        all[$5][$6][$3][1] = $7 ; all[$5][$6][$3][2] = $8 ; all[$5][$6][$3][3] = $9
+        elem[$5][$6][$3] = $NF
+    } $5 $6 in foc_chri || $4 in foc_resn {
+        foc[$5][$6][$3][1] = $7 ; foc[$5][$6][$3][2] = $8 ; foc[$5][$6][$3][3] = $9
+        next
+    } {
+        nfc[$5][$6][$3][1] = $7 ; nfc[$5][$6][$3][2] = $8 ; nfc[$5][$6][$3][3] = $9
     }
     
     ENDFILE {
@@ -184,7 +165,6 @@ gawk_script='
     
             print "clash " clash
             print "face_neighbors " face_neighbors
-            print "face_clash_diff " face_neighbors - clash
         }
     
         delete all ; delete all_ala ; delete nfc ; delete nfc_ala ; delete foc
@@ -207,33 +187,41 @@ gawk_script='
     }
     
     function count_face_neighbors(obj1, obj2,
-                                  cln2, face, n_face,
-                                  ch1, ri1, at1, ch2, ri2, at2, i)
+                                  dcut1, dcut2, cln2, face, n_face,
+                                  maxnbr, minnbr,
+                                  ch1, ri1, at1, ch2, ri2, at2, i, k)
     {
         # Calculates number of obj1 neighbors in obj2 "facing" obj1.
         # For a residue in obj2 to be counted as a face neighbor, it must fulfill
         # the following criteria:
-        # - CB must be between 4 angstroms and 8 angstroms away from any obj1 atom
+        # - CB must be between 4 angstroms and 8 angstroms away from the closest obj1 atom
         # - CA must be further away from that same obj1 atom than CB
         # obj1: object 1 | obj[chain][resi][atom][1/2/3] = x/y/z
         # obj2: object 2 | obj[chain][resi][atom][1/2/3] = x/y/z
         # Dependencies: extract_atoms(obj1, obj2, atom_list), calc_dist_sq(at1, at2)
+        dcut1 = dcut1 ? dcut1 : 4 ; dcut1 = dcut1 * dcut1
+        dcut2 = dcut2 ? dcut2 : 8 ; dcut2 = dcut2 * dcut2
     
         extract_atoms(obj2, cln2, "N CA C O CB")
     
-        # Find face neighbors
+        # Find all face neighbors within min and max cutoffs
         for (ch2 in cln2) for (ri2 in cln2[ch2]) {
             for (ch1 in obj1) for (ri1 in obj1[ch1]) for (at1 in obj1[ch1][ri1]) {
                 d_sq_ca = calc_dist_sq(obj1[ch1][ri1][at1], cln2[ch2][ri2]["CA"])
                 d_sq_cb = calc_dist_sq(obj1[ch1][ri1][at1], cln2[ch2][ri2]["CB"])
     
-                if (d_sq_cb >= 16 && d_sq_cb <= 64 && d_sq_cb < d_sq_ca ) {
-                    face[ch2 ri2]++
+                if (d_sq_cb <= dcut1) {
+                    minnbr[ch2 ri2] = 1
+                } else if (d_sq_cb <= dcut2 && d_sq_cb < d_sq_ca) {
+                    maxnbr[ch2 ri2] = 1
                 }
             }
         }
     
-        n_face = 0 ; for (i in face) n_face++
+        # Find all face neighbors within max cutoff but not within min cutoff
+        for (k in maxnbr) { if (! (k in minnbr) ) face[k] = 1 }
+    
+        n_face = 0 ; for (k in face) n_face++
         return n_face
     }
     
