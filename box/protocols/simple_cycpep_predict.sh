@@ -18,6 +18,7 @@ Options:
   --chain [str]             Chain of cyclic peptide
   --perc [float]            Top percent of conformer pool (based on Rosetta) to
                             output and use for backbone RMSD calculation.
+  --nstruct [int]           Number of cyclization attempts
   --outdir [str]            Output directory
   --suffix [str]            Output suffix
   --help                    Display this help and exit
@@ -45,7 +46,7 @@ bool_opts=(
 )
 
 chain="A"
-nstruct="1000"
+nstruct="100"
 outdir="."
 perc="10"
 suffix="genkic"
