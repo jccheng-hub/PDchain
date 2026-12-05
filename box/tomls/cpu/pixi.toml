@@ -85,4 +85,4 @@ rdkit = { features = ["rdkit"], no-default-feature = true }
 omegafold = { features = ["omegafold"], no-default-feature = true }
 
 [tasks]
-install = "pixi install --all && bash install.sh CPU"
+install = "pixi install --all && bash install CPU"

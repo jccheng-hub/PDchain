@@ -38,15 +38,15 @@ git clone --recurse-submodules https://github.com/jccheng-hub/PDchain.git && cd 
 
 Run the following for a CPU-only installation. This installation is more consistent across a variety of systems, but it doesn't leverage GPU acceleration for RFdiffusion.
 ```bash
-cp box/tomls/cpu/pixi.* . && pixi run install && pixi workspace register --name PDchain
+cp box/tomls/cpu/pixi.* . && pixi run install
 ```
 
 If you have an Apple Silicon Mac or a CUDA-compatible Linux/WSL and you want to leverage GPU acceleration for RFdiffusion, run the following instead.
 ```bash
-cp box/tomls/gpu/pixi.* . && pixi run install && pixi workspace register --name PDchain
+cp box/tomls/gpu/pixi.* . && pixi run install
 ```
 
-The `pixi workspace register --name PDchain` command will register `PDchain` as the workspace name. This allows you to use the `-w PDchain` option for various pixi commands. More on this in the [Running PDchain Commands](#running-pdchain-commands) section.
+Running the installation will register `PDchain` as the workspace name. This allows you to use the `-w PDchain` option for various pixi commands. More on this in the [Running PDchain Commands](#running-pdchain-commands) section.
 
 Installation will take some time (~10-20 minutes) as it will download all of the weights for RFdiffusion and LigandMPNN in addition to PyRosetta.
 
@@ -60,9 +60,8 @@ pixi shell -m /path/to/PDchain/pixi.toml    # Works anywhere
 ```
 You can always exit out of your PDchain subshell with the command `exit`.
 
-If you want to incorporate PDchain's default environment in your *current shell*, run *one* of the following instead:
+If you want to incorporate PDchain's default environment in your *current shell*, run the following instead:
 ```bash
-source pdchain.sh                     # pdchain.sh should have spawned in PDchain's root directory upon installation
 eval "$(pixi shell-hook -w PDchain)"  # Works anywhere if PDchain is a registered workspace name
 ```
 
