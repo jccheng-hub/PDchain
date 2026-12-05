@@ -104,7 +104,7 @@ done
 # Initialize
 inpdbs=(${args[@]:1})
 all_mets=(
-    rog_ala             clash               face_neighbors
+    rog_ala             clash               face_neighbors      foc_rog_ala
 )
 mets="${all_mets[@]}"
 
@@ -130,15 +130,19 @@ gawk_script='
     
     $1~/^('"${mets// /|}"')/ { next } 1
     
-    $1!~/^(ATOM|HETATM)$/ || $NF == "H" {
-        next
-    } {
+    $1!~/^(ATOM|HETATM)$/ || $NF == "H" { next }
+    
+    {
         all[$5][$6][$3][1] = $7 ; all[$5][$6][$3][2] = $8 ; all[$5][$6][$3][3] = $9
         elem[$5][$6][$3] = $NF
-    } $5 $6 in foc_chri || $4 in foc_resn {
+    }
+    
+    $5 $6 in foc_chri || $4 in foc_resn {
         foc[$5][$6][$3][1] = $7 ; foc[$5][$6][$3][2] = $8 ; foc[$5][$6][$3][3] = $9
         next
-    } {
+    }
+    
+    {
         nfc[$5][$6][$3][1] = $7 ; nfc[$5][$6][$3][2] = $8 ; nfc[$5][$6][$3][3] = $9
     }
     
@@ -162,15 +166,53 @@ gawk_script='
         if (skip_extra_metrics == 0) {
             clash = count_clashes(foc, nfc_ala)
             face_neighbors = count_face_neighbors(foc, nfc_ala)
+            foc_rog_ala = calc_focus_arog(foc, nfc_ala)
     
             print "clash " clash
             print "face_neighbors " face_neighbors
+            print "foc_rog_ala " foc_rog_ala
         }
     
         delete all ; delete all_ala ; delete nfc ; delete nfc_ala ; delete foc
     }
     
     # --- All Awk Functions --- # {{{
+    function calc_focus_arog(obj1, obj2,
+                             ch1, ri1, at1, ch2, ri2, at2, sum_sqdev, dsq,
+                             i, n, a, k)
+    {
+        # Calculate approximate radius of gyration of obj2 using obj1
+        # For every atom in obj1, the closest 20 residues are used for calculating
+        # the squared deviation.
+    
+        # Iterate over every atom in obj1
+        PROCINFO["sorted_in"] = "@val_num_asc"
+        n = sum_sqdev = 0
+        for (ch1 in obj1) for (ri1 in obj1[ch1]) for (at1 in obj1[ch1][ri1]) {
+    
+            # Calculate squared distances with obj2 atoms
+            delete a
+            for (ch2 in obj2) for (ri2 in obj2[ch2]) for (at2 in obj2[ch2][ri2]) {
+                dsq = calc_dist_sq(obj1[ch1][ri1][at1], obj2[ch2][ri2][at2])
+                if (a[ch2 ri2] == "") {
+                    a[ch2 ri2] = dsq
+                } else {
+                    a[ch2 ri2] = a[ch2 ri2] < dsq ? a[ch2 ri2] : dsq
+                }
+            }
+    
+            # Get sum of squared deviations for the closest 20 residues
+            i = 0
+            for (k in a) {
+                sum_sqdev += a[k] ; n++
+                i++ ; if (i>=20) break
+            }
+        }
+        print n
+        if (n==0) return 9999
+        return sqrt(sum_sqdev / n)
+    }
+    
     function extract_atoms(obj1, obj2, atom_list,    i, a, atom_key, ch, ri, at) {
         # Create obj2 from obj1 using only the specified atoms from obj1
         # E.g. extract_atom(full_pose, bb_only, "N CA C O")

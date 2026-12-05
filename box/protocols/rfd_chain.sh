@@ -216,7 +216,7 @@ temperature="0.1"
 threads="1"
 timesteps="15"
 tot_range="180-220"
-vary_linkers="0"
+vary_linkers="1"
 
 default_vals () {
     [[ ${#val_opts[@]} -ge 1 ]] && {

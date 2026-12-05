@@ -89,7 +89,7 @@ val_opts=(
     outdir              poolperc            poolsize            redes_dist          
     relax_repeats       rfd_ckpt            rog_cut             seg_rmv_chance      
     select_met          ss_trim             temperature         threads             
-    timesteps           tlim                vary_linkers                            
+    timesteps           tlim                vary_linkers
 )
 
 bool_opts=(
@@ -97,7 +97,7 @@ bool_opts=(
     fix_chi             help                idealize            ignore_metals       
     inc_only            monomer_ROG         partial             persistent          
     ppi_mode            relax               rosetta_lig_nbr     sc_context          
-    skip_diffusion      stop_at_capacity                                            
+    skip_diffusion      stop_at_capacity
 )
 
 cterm_add="0"
@@ -108,14 +108,14 @@ nterm_add="0"
 nterm_trim="1"
 outdir="./evolved"
 poolperc="10"
-poolsize="200"
+poolsize="1000"
 relax_repeats="1"
 ss_trim="2"
 temperature="0.1"
 threads="1"
 timesteps="15"
 tlim="2h"
-vary_linkers="0"
+vary_linkers="1"
 
 default_vals () {
     [[ ${#val_opts[@]} -ge 1 ]] && {

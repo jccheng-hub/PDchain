@@ -11,6 +11,8 @@ usage () { cat << EOF
 Usage: dss_discl PDB [PDB...]
 Uses DISICL algorithm to assign secondary structure to each residue
 
+From Nagy and Oostenbrink, J. Chem. Inf. Model. 2013
+
 Parameters:
     PDB                     Input PDB
 

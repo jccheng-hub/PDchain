@@ -11,6 +11,8 @@ usage () { cat << EOF
 Usage: simple_cycpep_predict PDB
 Predict structural ensemble for cyclic peptide.
 
+From Bhardwaj, G., Mulligan, V. K., Bahl, C. D., et al. Nature 2016
+
 Parameters:
     PDB                     Input PDB
 
