@@ -3,8 +3,8 @@ pixiroot="$PIXI_PROJECT_ROOT"
 pixitoml="$pixiroot/pixi.toml"
 pixirun="pixi run -m $pixitoml -e"
 [[ -n $pixiroot ]] || {
-    echo 'Need $PIXI_PROJECT_ROOT to be defined.'
-    exit
+    echo 'Need $PIXI_PROJECT_ROOT to be defined.' >&2
+    exit 1
 }
 
 usage () { cat << EOF
@@ -32,7 +32,6 @@ optarg () {
 
 val_opts=(scriptdirs)
 bool_opts=(help)
-scriptdirs=""
 
 default_vals () {
     [[ ${#val_opts[@]} -ge 1 ]] && {
@@ -74,7 +73,9 @@ else
 fi
 
 # Install omegafold github
-pixi run -m $pixiroot/pixi.toml -e omegafold pip install --no-deps git+https://github.com/HeliXonProtein/OmegaFold.git
+[[ -f $pixiroot/.pixi/envs/omegafold/bin/omegafold ]] || {
+    pixi run -m $pixiroot/pixi.toml -e omegafold pip install --no-deps git+https://github.com/HeliXonProtein/OmegaFold.git
+}
 
 # Download models
 mkdir -p $pixiroot/models
@@ -123,14 +124,15 @@ echo "Added symlink: $mpnnlink"
 # Add box protocols and tools to bin
 boxdir="$pixiroot/box"
 bindir="$pixiroot/.pixi/envs/default/bin"
+dirpaths=$(
+    echo protocols tools addmets $scriptdirs |
+    sed 's| |\n|g' | sed "s|^|$boxdir/|"
+)
 cmdtools=()
-for dir in protocols tools $scriptdirs ; do
-    scripts=($boxdir/$dir/*.sh)
-    for script in ${scripts[@]} ; do
-        bn=$(basename ${script%.*})
-        ln -sfn $script $bindir/$bn
-        cmdtools+=("$bn")
-    done
+for script in $(find $dirpaths -maxdepth 1 -type f -executable) ; do
+    bn=$(basename ${script%.*})
+    ln -sfn $script $bindir/$bn
+    cmdtools+=("$bn")
 done
 
 # Report CLI tools

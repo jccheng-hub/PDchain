@@ -48,6 +48,7 @@ Metrics:
                               of any focus atom.
                             - have it CA be further away than its projected CB
                               relative to any focus atom.
+    foc_rog_ala             Unweighted radius of gyration around focus residues
 EOF
 }
 
@@ -208,7 +209,6 @@ gawk_script='
                 i++ ; if (i>=20) break
             }
         }
-        print n
         if (n==0) return 9999
         return sqrt(sum_sqdev / n)
     }

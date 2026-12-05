@@ -264,64 +264,6 @@ res_to_sel () {
     awk '{for(i=1;i<=NF-1;i++)printf"(//%s) or ",$i;printf"(//%s)\n",$NF}'
 }
 
-# Take input contigs and oldres list and gets new resi | format oldres:newres
-get_newres () {
-
-    # If contigs is SKIP, then execute this block (requires inpdb defined)
-    [[ $1 == SKIP ]] && {
-        awk -v oldres="${*:2}" '
-            BEGIN {
-                n = split(oldres, a, " ")
-                for (i=1; i<=n; i++) {
-                    split(a[i], b, "-")     ; ch_o = substr(b[1], 1, 1)
-                    sub(/^[A-Z]/, "", b[1]) ; if (b[2]=="") b[2]=b[1]
-                    for (j=b[1]+0; j<=b[2]+0; j++) res_o[ch_o j] = 1
-                }
-            }
-
-            $1~/^(ATOM|HETATM)$/ && $3=="CA" && $NF!~/CA/ {
-                if (oldres!="" && !($5 $6 in res_o)) next
-                print $5 $6 ":" $5 $6
-            }
-        ' $inpdb
-        return
-    }
-
-    # For all other contigs, run the following
-    local contigs=$(
-        sed 's|/0 | |' <<< $1 | sed 's/ /\n/g' |
-        sort | awk '$0!~/^[ ]*$/ {a[++n]=$0} END {
-            for (i=1; i<n; i++) {
-                print a[i]"/0 "
-            }
-            print a[n]
-        }' | paste -sd ' '
-    )
-
-    sed -e 's| \+| |' -e 's|/|\n|g' -e 's/ /\n/g' <<< "$contigs" |
-    awk -v oldres="${*:2}" -F '-' '
-        BEGIN {
-            n = split(oldres, a, " ")
-            for (i=1; i<=n; i++) {
-                split(a[i], b, "-")     ; ch_o = substr(b[1], 1, 1)
-                sub(/^[A-Z]/, "", b[1]) ; if (b[2]=="") b[2]=b[1]
-                for (j=b[1]+0; j<=b[2]+0; j++) res_o[ch_o j] = 1
-            }
-            s = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-            split(s, ch, "") ; ch_i = 1 ; resi = 1
-        }
-        $1 == 0 || $1 == "0" { ch_i++ ; next }
-        $1 ~ /^[0-9]/ { resi += $1 ; next }
-        $1 ~ /^[A-Z]/ {
-            ch_o = substr($1, 1, 1)  ;  sub(/^[A-Z]/, "", $1)
-            for (i=$1+0; i<=$2+0; i++) {
-                if ( oldres && !(ch_o i in res_o) ) { resi++ ; continue }
-                print ch_o i ":" ch[ch_i] resi++
-            }
-        }
-    '
-}
-
 get_newres_awk_array () {
     get_newres "$@" | sed 's/:/ /' |
     awk '{printf "nres[\"%s\"]=\"%s\"\n", $1, $2}' | paste -sd ';'
@@ -427,7 +369,10 @@ rfd_chain () {
             local oldfixbb=$(
                 echo $oldcontigs | sed -E 's;(/| );\n;g' | sed -n '/^[A-Z]/p' | paste -sd ' '
             )
-            local fixbbres=$(get_newres "$oldcontigs" $oldfixbb | cut -d: -f2 | paste -sd ' ')
+            local fixbbres=$(
+                get_newres $oldcontigs --oldres $oldfixbb --inpdb $inpdb |
+                cut -d: -f2 | paste -sd ' '
+            )
             local contigs_opts+=("--ss_to_contigs")
         }
         [[ -z $ligname && -n $oldlig ]] && {
@@ -610,7 +555,10 @@ rfd_chain () {
         )
         echo "Running partial diffusion with $backrub timesteps..."
         if [[ -n $fixedres ]] ; then
-            local newfixbb=$(get_newres "$contigs" $fixbbres | cut -d: -f2 | paste -sd ' ')
+            local newfixbb=$(
+                get_newres $contigs --oldres $fixbbres --inpdb $inpdb |
+                cut -d: -f2 | paste -sd ' '
+            )
             local re_contigs=$( 
                 gen_contigs $newfixbb --ss_to_contigs --ss_trim 100 --vary_linkers 0 --inpdb $step1/Diffused_0.pdb
             )
@@ -640,7 +588,7 @@ rfd_chain () {
     # If inpaint_seq is used, fill in the glycines with the original sequence
     [[ -n $inpaint_seq ]] && {
         echo "Replacing inpainted glycines with their original AA..."
-        local nres_array=$(get_newres_awk_array "$contigs")
+        local nres_array=$(get_newres_awk_array $contigs)
         awk '
         BEGIN {
             '"$nres_array"'
@@ -674,9 +622,9 @@ rfd_chain () {
         if [[ -z $fixedres && -z $fixbbres ]] ; then
             local pf_fixed=$(awk '$1=="ATOM" && !a[$5$6]++ {print $5$6}' $inpdb | paste -sd ' ')
             local pf_contigs=$(gen_contigs $pf_fixed --inpdb $inpdb --ss_to_contigs)
-            local restab=$(get_newres "$pf_contigs" $pf_fixed)
+            local restab=$(get_newres "$pf_contigs" --oldres $pf_fixed --inpdb $inpdb)
         else
-            local restab=$(get_newres "$contigs" $fixedres)
+            local restab=$(get_newres "$contigs" --oldres $fixedres --inpdb $inpdb)
         fi
         local orires_list=$(echo "$restab" | cut -d: -f1 | paste -sd ' ')
         
@@ -735,10 +683,10 @@ EOF
     if [[ -n $ligname ]] ; then
         local scafscore_opts+=("--resn ${ligname[@]}")
     elif [[ -n $ppi_hotspots ]] ; then
-        local hspots=$(get_newres "$contigs" | cut -d: -f2 | paste -sd ' ')
+        local hspots=$(get_newres $contigs --oldres $ppi_hotspots --inpdb $inpdb | cut -d: -f2 | paste -sd ' ')
         local scafscore_opts+=("--chri $hspots")
     elif [[ -n $fixedres ]] ; then
-        local fixednew=$(get_newres "$contigs" $fixedres | cut -d: -f2 | paste -sd ' ')
+        local fixednew=$(get_newres $contigs --oldres $fixedres --inpdb $inpdb | cut -d: -f2 | paste -sd ' ')
         local scafscore_opts+=("--chri $fixednew")
     fi
 
@@ -857,11 +805,13 @@ EOF
         ' $tmpcst
 
         echo "Updating cstfile with new residue numbering"
-        local garr=$(get_newres "$contigs" $fixedres | awk -F ':' -v dq='"' '{
-            ch1 = substr($1,1,1) ; ch2 = substr($2,1,1)
-            sub(/^[A-Z]/,"",$1)  ; sub(/^[A-Z]/,"",$2)
-            printf "a[%s]=%s\n", dq $1 ch1 dq, dq $2 ch2 dq
-        }' | paste -sd ';')
+        local garr=$(get_newres $contigs --oldres $fixedres --inpdb $inpdb |
+            awk -F ':' -v dq='"' '{
+                ch1 = substr($1,1,1) ; ch2 = substr($2,1,1)
+                sub(/^[A-Z]/,"",$1)  ; sub(/^[A-Z]/,"",$2)
+                printf "a[%s]=%s\n", dq $1 ch1 dq, dq $2 ch2 dq
+            }' | paste -sd ';'
+        )
     
         awk -i inplace '
             BEGIN{'"$garr"'}
@@ -876,21 +826,21 @@ EOF
 
     # Update fixedres
     [[ -n $fixedres ]] && {
-        local fixednew=$(get_newres "$contigs" $fixedres | cut -d: -f2 | paste -sd ' ')
+        local fixednew=$(get_newres $contigs --oldres $fixedres --inpdb $inpdb | cut -d: -f2 | paste -sd ' ')
         local mpnn_opts=("--fixedres $fixednew" ${mpnn_opts[@]})
         echo "Updated fixed residues with new residue numbering: $fixednew"
     }
 
     # Update hotspot residues
     [[ -n $ppi_hotspots ]] && {
-        local ppi_hotspots_new=$(get_newres "$contigs" $ppi_hotspots | cut -d: -f2 | paste -sd ' ')
+        local ppi_hotspots_new=$(get_newres $contigs --oldres $ppi_hotspots --inpdb $inpdb | cut -d: -f2 | paste -sd ' ')
         echo "Updated hotspot residues with new residue numbering: $ppi_hotspots_new"
     }
     
     # Update biasjson and omitjson
     [[ -n $biasjson ]] && {
         echo "Updating biasjson with new residue numbering"
-        local nres_array=$(get_newres_awk_array "$contigs")
+        local nres_array=$(get_newres_awk_array $contigs)
         local jsonstr=$(
             jq '.' $biasjson |
             awk '
@@ -907,7 +857,7 @@ EOF
     }
     [[ -n $omitjson ]] && {
         echo "Updating omitjson with new residue numbering"
-        local nres_array=$(get_newres_awk_array "$contigs")
+        local nres_array=$(get_newres_awk_array $contigs)
         local jsonstr=$(
             jq '.' $omitjson |
             awk '
@@ -927,7 +877,7 @@ EOF
     [[ -n $natbias && -z $biasjson ]] && {
         echo "Adding biasjson with new residue numbering"
         local biasjson="$tmpdir/natbias.json"
-        local newres=$(get_newres "$contigs" | cut -d: -f2 | paste -sd ' ')
+        local newres=$(get_newres $contigs --inpdb $inpdb | cut -d: -f2 | paste -sd ' ')
         gen_natbiasjson ${diffused[0]} \
             --focus_set $newres \
             --global_weight $natbias > $biasjson
