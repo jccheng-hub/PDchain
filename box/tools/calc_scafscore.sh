@@ -105,7 +105,8 @@ done
 # Initialize
 inpdbs=(${args[@]:1})
 all_mets=(
-    rog_ala             clash               face_neighbors      foc_rog_ala
+    rog_ala             clash               face_neighbors      face_foc_ratio
+    foc_rog_ala
 )
 mets="${all_mets[@]}"
 
@@ -168,9 +169,11 @@ gawk_script='
             clash = count_clashes(foc, nfc_ala)
             face_neighbors = count_face_neighbors(foc, nfc_ala)
             foc_rog_ala = calc_focus_arog(foc, nfc_ala)
-    
+            n_foc = count_atoms(foc)
+
             print "clash " clash
             print "face_neighbors " face_neighbors
+            print "face_foc_ratio " face_neighbors / n_foc
             print "foc_rog_ala " foc_rog_ala
         }
     
@@ -315,6 +318,14 @@ gawk_script='
             z = obj[ch][ri][at][3]
             printf "%-2s%-6s%-4s%-16s%-16s%-16s\n", ch, ri, at, x, y, z
         }
+    }
+
+    function count_atoms(obj,    ch, ri, at, n) {
+        # Count the number of atoms in object
+        # obj: object | obj[chain][resi][atom][1/2/3] = x/y/z
+        n = 0
+        for (ch in obj) for (ri in obj[ch]) for (at in obj[ch][ri]) n++
+        return n
     }
     
     function calc_arog(obj,    mp, i, j, d, sum, n) {
