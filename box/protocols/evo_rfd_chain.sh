@@ -202,8 +202,8 @@ famisize=$(echo "$poolsize * $famiperc * 0.01" | bc | sed 's/^0$/1/')
 echo "Pool size: $poolsize"
 echo "Family size: $famisize"
 
-# Define function for removing worst family members
-trim_family () {
+# Trim pool after ranking
+trim_pool () {
     local rankfile="$1" famisize="$2" pooldir="$3"
     local tormv=$(awk -v famisize=$famisize '
         {
@@ -213,10 +213,20 @@ trim_family () {
         }
 
         c[fami[f]] > famisize { print file[f] }
-    ' $rankfile | sed "s|^|${pooldir%/}/|" | paste -sd ' ')
+    ' $rankfile | sed "s|^|${pooldir%/}/|")
     [[ -n $tormv ]] && {
-        mv $tormv $outdir/archive &&
-        echo "Archived the following designs for exceeding the maximum family size of $famisize: $tormv"
+        mv $tormv $outdir/archive 2>/dev/null
+        echo "Archived the following designs for exceeding the maximum family size of $famisize:"
+        echo "$tormv"
+    }
+
+    local tormv=$(
+        sed "s|^|${pooldir%/}/|" $rankfile | xargs grep -H "^fasta " | sed 's/:/ /' | awk 'count[$3]++ {print$1}'
+    )
+    [[ -n $tormv ]] && {
+        mv $tormv $outdir/archive 2>/dev/null
+        echo "Archived the following designs for having duplicate sequences:"
+        echo "$tormv"
     }
 }
 
@@ -310,7 +320,7 @@ while [[ $SECONDS -lt $time_f ]] ; do
     cursize=$(echo $outdir/*.pdb | wc -w)
     num_eval=$(awk -v i="$cursize" 'BEGIN{printf "%.0f\n", (i * 0.01)}' | sed 's|^0$|1|')
     rank_pool $mets --indir $outdir --num_eval $num_eval --num $poolsize --inplace
-    trim_family "$outdir/ranked.txt" "$famisize" "$outdir"
+    trim_pool "$outdir/ranked.txt" "$famisize" "$outdir"
 
     # If gen0perc is set and the gen0 pool is below threshold, then exit
     [[ -n $gen0perc ]] && {

@@ -157,7 +157,14 @@ dss_disicl () {
         ssc["E"]["b2-p"]  = "beta-cap"
         ssc["E"]["p-b1"]  = "beta-cap"
         ssc["E"]["p-b2"]  = "beta-cap"
-    
+
+        # One-letter code
+        olc["ALA"]="A" ; olc["ARG"]="R" ; olc["ASN"]="N" ; olc["ASP"]="D"
+        olc["CYS"]="C" ; olc["GLU"]="E" ; olc["GLN"]="Q" ; olc["GLY"]="G"
+        olc["HIS"]="H" ; olc["ILE"]="I" ; olc["LEU"]="L" ; olc["LYS"]="K"
+        olc["MET"]="M" ; olc["PHE"]="F" ; olc["PRO"]="P" ; olc["SER"]="S"
+        olc["THR"]="T" ; olc["TRP"]="W" ; olc["TYR"]="Y" ; olc["VAL"]="V"
+   
         # Iterate through arrays in ascending numerical order
         PROCINFO["sorted_in"] = "@ind_num_asc"
     
@@ -186,9 +193,14 @@ dss_disicl () {
         crd[$5][$6][$3][1] = $7  # x coordinate
         crd[$5][$6][$3][2] = $8  # y coordinate
         crd[$5][$6][$3][3] = $9  # z coordinate
+
+        if ($3 == "CA" && $NF != "CA") {
+            c = olc[$4] ? olc[$4] : "X"
+            fasta = fasta c
+        }
     }
     
-    $1 !~ /(ss_str|perc_loop|perc_sheet|perc_helix|totres|ss_HE_ratio)$/ {
+    $1 !~ /(ss_str|perc_loop|perc_sheet|perc_helix|totres|ss_HE_ratio|fasta)$/ {
         lin[++l] = $0
     }
     
@@ -280,6 +292,7 @@ dss_disicl () {
         ss_HE_ratio = (ss_perc["E"] + 0 > 0) ? ss_perc["H"] / ss_perc["E"] : 9999
 
         # Output secondary structure composition
+        print "fasta " fasta
         print "perc_helix " ss_perc["H"]
         print "perc_sheet " ss_perc["E"]
         print "perc_loop " ss_perc["L"]
@@ -311,7 +324,7 @@ dss_disicl () {
         }
     
         delete tlc ; delete bfa ; delete crd ; delete reg ; delete ss
-        delete lin ; l = 0
+        delete lin ; l = 0 ; fasta = ""
     }
     
     function check_coordinates(crd,    ch, ri, at, x, y, z) {
