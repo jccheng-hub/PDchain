@@ -20,6 +20,8 @@ Options:
   --chain [str]             Chain of cyclic peptide
   --perc [float]            Top percent of conformer pool to keep
   --nstruct [int]           Number of cyclization attempts
+  --lam [float]             Lambda for PNear calculation
+  --kbt [float]             kBT for PNear calculation
   --outdir [str]            Output directory
   --suffix [str]            Output suffix
   --help                    Display this help and exit
@@ -38,8 +40,8 @@ optarg () {
 }
 
 val_opts=(
-    chain           nstruct             outdir              perc
-    suffix
+    chain               kbt                 lam                 nstruct
+    outdir              perc                suffix
 )
 
 bool_opts=(
@@ -47,7 +49,9 @@ bool_opts=(
 )
 
 chain="A"
-nstruct="1000"
+kbt="1.0"
+lam="1.0"
+nstruct="2000"
 outdir="."
 perc="100"
 suffix="genkic"
@@ -130,13 +134,17 @@ for inpdb in ${inpdbs[@]} ; do
     app.run()
 EOF
 
-    allpred=$(echo $tmppool/*.pdb)
+    allpred=$(echo $tmppool/*.pdb | sed '/*/d')
+    [[ -z $allpred ]] && {
+        echo "GenKIC failed to produce any outputs! Skipping $inpdb."
+        continue
+    }
 
     sed -E 's/^ {4}//' << EOF | python
     import math
     from pymol import cmd
     
-    def calc_pnear(rmsds, reus, lam=1.5, kbt=1.0):
+    def calc_pnear(rmsds, reus, lam=1.0, kbt=1.0):
         # rmsds and reus are each lists
         # rmsds[0] should line up with reus[0], etc.
         # lam is the RMSD in Angstroms to be considered native
@@ -200,15 +208,21 @@ EOF
     
     # Output file
     cmd.save('$tmpdir/output.pdb', 'multi', 0)
-    lam = 1.5
-    pnear = calc_pnear(rmsds, reus, lam=lam)
+    str_rmsds = ' '.join([str(round(x, 4)) for x in rmsds])
+    str_reus = ' '.join([str(round(x, 4)) for x in reus])
+    lam, kbt = $lam, $kbt
+    pnear = calc_pnear(rmsds, reus, lam=lam, kbt=kbt)
     avg_reu = sum_reu / n
     avg_rmsd = sum_rmsd / n
     with open('$tmpdir/output.pdb', 'a') as file:
+        file.write(f'rmsds {str_rmsds}\n')
+        file.write(f'reus {str_reus}\n')
         file.write(f'n_top {n}\n')
-        file.write(f'avg_reu {avg_reu}\n')
-        file.write(f'avg_rmsd {avg_rmsd}\n')
-        file.write(f'pnear {pnear}\n')
+        file.write(f'avg_reu {avg_reu:.4f}\n')
+        file.write(f'avg_rmsd {avg_rmsd:.4f}\n')
+        file.write(f'pnear_lam {lam}\n')
+        file.write(f'pnear_kbt {kbt}\n')
+        file.write(f'pnear {pnear:.4f}\n')
 EOF
 
     echo "nstruct $nstruct" >> $tmpdir/output.pdb
