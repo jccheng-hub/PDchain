@@ -812,7 +812,7 @@ EOF
                 printf "a[%s]=%s\n", dq $1 ch1 dq, dq $2 ch2 dq
             }' | paste -sd ';'
         )
-    
+
         awk -i inplace '
             BEGIN{'"$garr"'}
             $1=="CoordinateConstraint" { $3 = a[$3]!="" ? a[$3] : $3 }
@@ -935,6 +935,9 @@ EOF
                 }
             done
         }
+
+        # Add timestamp
+        echo "timestamp" $(date +%s) | tee -a $design
 
         # Check for selection metric
         local metpass="0"

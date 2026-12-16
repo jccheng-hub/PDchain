@@ -70,7 +70,7 @@ for opt in ${val_opts[@]} ; do
     [[ ${!opt} == REQUIRED ]] && help="1"
     [[ -n ${!opt} ]] && all_opts+=(--$opt ${!opt})
 done
-[[ $((${#args[@]}-1)) -lt 1 ]] && help="1"
+[[ $((${#args[@]}-1)) -lt 2 ]] && help="1"
 [[ $help == 1 ]] && { usage ; default_vals ; exit ;}
 # <<< Defaults <<< }}}
 

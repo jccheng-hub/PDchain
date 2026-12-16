@@ -21,15 +21,13 @@ Parameters:
                             from alphafoldserver.com
 
 Options:
-  --outjson [str]           Path to output json, which can be uploaded to the
+  --outjson [str]           Base name of output json, which can be uploaded to the
                             AF3 server for job submission.
                             Only relevant for the 'prep' subcommand
   --refdir [str]            Path to reference directory, which should contain
                             the .pdb files for aligning AF3 outputs.
                             Only relevant for the 'unzip' subcommand
-  --outdir [str]            Path to output directory, which will contain the
-                            original .cif files from AF3, aligned .pdb and .pse
-                            files.
+  --outdir [str]            Path to output directory
                             Only relevant for the 'unzip' subcommand
   --help                    Display this help and exit
 EOF
