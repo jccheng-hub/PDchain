@@ -55,6 +55,8 @@ Options for ss usage:
                             Can specify with range (e.g. --cterm_trim 2-4)
   --helix_cap [int]         Maximum length of a helix before making it entirely
                             rediffusable
+  --sheet_cap [int]         Maximum length of a beta strand before making it
+                            entirely rediffusable
   --regap                   Redetermine gaps based on default usage.
                             Preserves all fixed backbones after --ss_trim [int]
 
@@ -92,7 +94,8 @@ optarg () {
 val_opts=(
     cterm_add           cterm_trim          gap_range           helix_cap           
     inpdb               nterm_add           nterm_trim          seg_rmv_chance      
-    ss_trim             tot_range           vary_chance         vary_linkers        
+    sheet_cap           ss_trim             tot_range           vary_chance
+    vary_linkers        
 )
 
 bool_opts=(
@@ -484,7 +487,7 @@ gen_contigs_from_disicl () {
     echo "$restab" |
     gawk -v reslist="$reslist" -v ss_trim="$ss_trim" \
          -v nterm_trim="$nterm_trim" -v cterm_trim="$cterm_trim" \
-         -v helix_cap="$helix_cap" '
+         -v helix_cap="$helix_cap" -v sheet_cap="$sheet_cap" '
     BEGIN {
         n = split(reslist, a, " ")
         for (i=1; i<=n; i++) {
@@ -502,21 +505,24 @@ gen_contigs_from_disicl () {
         gsub(/EH/, "LL", ss_str)
         gsub(/HE/, "LL", ss_str)
 
-        # Cap helix length
-        if (helix_cap) {
+        # Cap helix / sheet length
+        if (helix_cap || sheet_cap) {
             n = split(ss_str, a, "")
             i=1
             while (i<=n) {
-                j = i ; while (a[j] == a[i]) j++
+                # Count the number of repeats
+                # i is the current index; j is the final index for this repeat
+                j = i ; while (a[j] == a[i]) j++ ; rep = j - i
 
-                rep = j - i
-
-                if (a[i] == "H" && rep > helix_cap + 0) {
+                # Check if helix or sheet
+                if ( (helix_cap && a[i] == "H" && rep > helix_cap + 0 ) ||
+                     (sheet_cap && a[i] == "E" && rep > sheet_cap + 0 ) )
+                {
                     insert = "" ; for (k=1; k<=rep; k++) { insert = insert "L" }
                     ss_str = substr(ss_str, 1, i - 1) insert substr(ss_str, j)
-                }
+                } 
 
-                i = j
+                i = j  # Skip index to end of current repeat
             }
         }
 

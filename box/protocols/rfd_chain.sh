@@ -70,6 +70,8 @@ Contigs options:
   --cterm_trim [int]        Trim specified number of residues from C terminus.
   --helix_cap [int]         If an alpha helix length exceeds this value, mask
                             the entire helix from RFdiffusion.
+  --sheet_cap [int]         If a beta strand length exceeds this value, mask
+                            the entire strand from RFdiffusion.
   --seg_rmv_chance [float]  Percent chance of removing ss segment when invoking
                             --ss_to_contigs.
 
@@ -182,9 +184,9 @@ val_opts=(
     nbr_dist            nbr_resfile_cmd     noise_scale         nterm_add           
     nterm_trim          numdes              omitjson            outprefix           
     ppi_hotspots        redesres            relax_repeats       rfd_ckpt            
-    rog_cut             seg_rmv_chance      select_met          ss_trim             
-    temperature         threads             timesteps           tot_range           
-    vary_linkers                                                                    
+    rog_cut             sheet_cap           seg_rmv_chance      select_met
+    ss_trim             temperature         threads             timesteps
+    tot_range           vary_linkers                                                                    
 )
 
 bool_opts=(
@@ -200,6 +202,7 @@ cterm_add="0"
 cterm_trim="1"
 design_cycles="3"
 gap_range="20-100"
+helix_cap="20"
 loop_cut="9999"
 mpnn_model="protein_mpnn"
 noise_scale="0.5"
@@ -210,6 +213,7 @@ outprefix="outputs/rfd_des"
 paramsdir="$pixiroot/box/params"
 relax_repeats="1"
 rog_cut="9999"
+sheet_cap="10"
 select_met="min:fin_reu"
 ss_trim="2"
 temperature="0.1"

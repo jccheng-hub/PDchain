@@ -87,9 +87,9 @@ val_opts=(
     inpdb               loop_cut            mpnn_model          natbias             
     nbr_resfile_cmd     nterm_add           nterm_trim          omitjson            
     outdir              poolperc            poolsize            redes_dist          
-    relax_repeats       rfd_ckpt            rog_cut             seg_rmv_chance      
-    select_met          ss_trim             temperature         threads             
-    timesteps           tlim                vary_linkers
+    relax_repeats       rfd_ckpt            rog_cut             sheet_cap
+    seg_rmv_chance      select_met          ss_trim             temperature
+    threads             timesteps           tlim                vary_linkers
 )
 
 bool_opts=(
