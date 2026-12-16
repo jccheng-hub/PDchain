@@ -10,6 +10,7 @@ pixirun="pixi run -m $pixitoml -e"
 usage () { cat << EOF
 Usage: smiles_to_params SMILES TLC
 Convert SMILES string to Rosetta params using rdkit_to_params
+Uses AM1-BCC for charge assignment
 
 Parameters:
     SMILES                  Input smiles string
@@ -42,7 +43,7 @@ bool_opts=(
     help                                                        
 )
 
-forcefield="UFF"
+forcefield="MMFF"
 outdir="."
 
 default_vals () {
@@ -82,6 +83,7 @@ mkdir -p $outdir
 $pixirun rdkit python << EOF
 from rdkit import Chem
 from rdkit.Chem import AllChem
+from openff.toolkit import Molecule
 from rdkit_to_params import Params
 
 # Make mol object from smiles
@@ -93,16 +95,25 @@ if mol is None:
 mol = Chem.AddHs(mol)    # Add hydrogens
 
 # Make 3D structure, then optimize
-AllChem.EmbedMolecule(mol, AllChem.ETKDG())
+print('Optimizing structure with $forcefield...')
+AllChem.EmbedMolecule(mol, AllChem.ETKDGv3())
 AllChem.${forcefield}OptimizeMolecule(mol)
 
-# Compute charges, then save
-AllChem.ComputeGasteigerCharges(mol)
-Chem.MolToMolFile(mol, f'$outdir/${tlc}.mol')
+# Compute partial charges
+print('Computing partial charges with AM1-BCC...')
+off_mol = Molecule.from_rdkit(mol, allow_undefined_stereo=True)
+off_mol.assign_partial_charges(partial_charge_method='am1bcc')
+charges = off_mol.partial_charges.magnitude
 
 # Run rdkit_to_params
-p = Params.load_mol(mol, name='${tlc}')
-p.convert_mol()
+p = Params.from_mol(mol, name='${tlc}')
+assert len(p.ATOM) == len(charges)
+for atom_entry, q in zip(p.ATOM, charges):
+    atom_entry.partial = float(q)
+
+# Output mol file from openff
+off_mol.to_file('$outdir/${tlc}.mol', file_format='mol')
+
 p.dump('$outdir/${tlc}.params')
 p.dump_pdb('$outdir/${tlc}_0001.pdb')
 print('Generated $outdir/${tlc}.mol, $outdir/${tlc}.params, and $outdir/${tlc}_0001.pdb')
