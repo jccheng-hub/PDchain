@@ -95,9 +95,10 @@ val_opts=(
 bool_opts=(
     auto_update         dec_only            disallow_cys        fix_bb              
     fix_chi             help                idealize            ignore_metals       
-    inc_only            monomer_ROG         partial             persistent          
-    ppi_mode            relax               rosetta_lig_nbr     sc_context          
-    skip_diffusion      stop_at_capacity
+    inc_only            monomer_ROG         no_ca_csts          partial
+    persistent          ppi_mode            relax               rosetta_lig_nbr
+    sc_context          skip_diffusion      skip_idealize       skip_relax          
+    stop_at_capacity
 )
 
 cterm_add="0"
