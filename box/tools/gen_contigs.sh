@@ -53,10 +53,11 @@ Options for ss usage:
                             Can specify with range (e.g. --nterm_trim 2-4)
   --cterm_trim [int]        Trim specified number of residues from C terminus.
                             Can specify with range (e.g. --cterm_trim 2-4)
-  --helix_cap [int]         Maximum length of a helix before making it entirely
-                            rediffusable
-  --sheet_cap [int]         Maximum length of a beta strand before making it
-                            entirely rediffusable
+  --helix_cap [int]         If a helix stretch surpasses this length, then trim
+                            the helix from both ends until it meets this cutoff.
+  --sheet_cap [int]         If a beta strand surpasses this length, then trim
+                            the strand from both ends until it meets this
+                            cutoff.
   --regap                   Redetermine gaps based on default usage.
                             Preserves all fixed backbones after --ss_trim [int]
 
@@ -510,18 +511,32 @@ gen_contigs_from_disicl () {
             n = split(ss_str, a, "")
             i=1
             while (i<=n) {
+
                 # Count the number of repeats
                 # i is the current index; j is the final index for this repeat
                 j = i ; while (a[j] == a[i]) j++ ; rep = j - i
-
+    
                 # Check if helix or sheet
-                if ( (helix_cap && a[i] == "H" && rep > helix_cap + 0 ) ||
-                     (sheet_cap && a[i] == "E" && rep > sheet_cap + 0 ) )
+                if ( (helix_cap && a[i] == "H" && rep > helix_cap + 0) ||
+                     (sheet_cap && a[i] == "E" && rep > sheet_cap + 0) )
                 {
-                    insert = "" ; for (k=1; k<=rep; k++) { insert = insert "L" }
-                    ss_str = substr(ss_str, 1, i - 1) insert substr(ss_str, j)
-                } 
+                    ss_cap = a[i] == "H" ? helix_cap : sheet_cap
+                    cap_trim = int((rep - ss_cap) * 0.5 + 0.5)
+                    min_idx = cap_trim
+                    max_idx = rep - cap_trim + 1
+    
+                    insert = ""
+                    for (k=1; k<=rep; k++) {
+                        if (k <= min_idx || k >= max_idx) {
+                            insert = insert "L"
+                        } else {
+                            insert = insert a[i]
+                        }
+                    }
 
+                    ss_str = substr(ss_str, 1, i - 1) insert substr(ss_str, j)
+                }
+    
                 i = j  # Skip index to end of current repeat
             }
         }
