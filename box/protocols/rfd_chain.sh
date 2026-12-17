@@ -734,11 +734,11 @@ EOF
         echo "No scaffolds passed filters. Exiting." && return
     }
     
-    # Prepare MPNN options ; add --repack, and remove all stdev except CA
+    # Prepare MPNN options ; add --repack, and remove all stdev
     local mpnn_opts=(${all_opts[*]} "--repack")
     local mpnn_opts=($(
         sed 's/--/\n--/g' <<< "${mpnn_opts[@]}" |
-        grep -v -E "^(--idealize|--fix_stdev|--fix_ca_stdev|--lig_stdev|--ap_stdev|--cstfile)( |$)"
+        grep -v -E "^(--idealize|--ca_stdev|--fix_stdev|--fix_ca_stdev|--lig_stdev|--ap_stdev|--cstfile)( |$)"
     ))
 
     # Add flags if --skip_... was not used
