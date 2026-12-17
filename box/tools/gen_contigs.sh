@@ -15,10 +15,6 @@ E.g. gen_contigs A3-3 A7-10 A72-72
 ...could result in the following contigs
 23-23/A3-3/11-11/A7-10/39-39/A72-72/57-57
 
-Depending on the input, the default script might fail to find a contigs string
-that matches the specifications. Tune the parameters --tot_range and --gap_range
-to increase likelihood of success.
-
 Parameters:
     RES                     Residues to keep in chain+resi format
                             E.g. A9-9
@@ -29,6 +25,8 @@ Options for default usage:
                             E.g. --tot_range 180-220
   --gap_range [str]         Range for number of residues per gap
                             E.g. --gap_range 20-100
+                            Will be automatically determined from --tot_range if
+                            not specified.
   --random_order            Randomize the input RES order
 
 Options for ss usage:
@@ -106,7 +104,6 @@ bool_opts=(
 
 cterm_add="0"
 cterm_trim="1"
-gap_range="20-100"
 nterm_add="0"
 nterm_trim="1"
 seg_rmv_chance="0"
@@ -159,11 +156,19 @@ cterm_add=$(collapse_range $cterm_add)
 nterm_trim=$(collapse_range $nterm_trim)
 cterm_trim=$(collapse_range $cterm_trim)
 
-# Extract mintot, addtot, mingap, addgap
+# Extract mintot and addtot
 mintot=($(sed 's/-/ /' <<< $tot_range))
 addtot=$(echo "${mintot[1]}-$mintot" | bc)
-mingap=($(sed 's/-/ /' <<< $gap_range))
-addgap=$(echo "${mingap[1]}-$mingap" | bc)
+
+# Default gap_range if not specified
+if [[ -z $gap_range ]] ; then
+    num_gaps="${#args[@]}"
+    mingap="20"
+    addgap=$(echo "${mintot[1]} / $num_gaps" | bc)
+else
+    mingap=($(sed 's/-/ /' <<< $gap_range))
+    addgap=$(echo "${mingap[1]}-$mingap" | bc)
+fi
 
 # >>> dss_disicl_tab () >>> {{{
 dss_disicl_tab () {
@@ -450,19 +455,49 @@ gen_contigs_from_reslist () {
     [[ $random_order == 1 ]] && reslist=($(shuf -e ${reslist[@]}))
     [[ $numfixed -gt $mintot ]] && mintot=$numfixed
     mintot=$((mintot - numfixed))
-    sed 's/ /\n/g' <<< "${reslist[@]}" | awk -v mingap="$mingap" -v addgap="$addgap" '
+    sed 's/ /\n/g' <<< "${reslist[@]}" |
+    awk -v mingap="$mingap" -v addgap="$addgap" \
+        -v mintot="$mintot" -v addtot="$addtot" -v n_reslist="${#reslist[@]}" '
     BEGIN {
         srand()
-        while (!(sum > '$mintot' && sum < '$mintot' + '$addtot')) {
-            sum = 0
-            for (i=1; i<='${#reslist[@]}'+1; i++) {
-                g[i] = int(mingap + rand() * (addgap + 1))
-                sum += g[i]
-            }
-            if (sum < mintot) addgap += 1
-            if (sum > mintot) addgap = (addgap > 0) ? addgap - 1 : addgap
-            tries++ ; if (tries > 10000) { print "FAILED" ; exit}
+
+        # Generate initial list of gaps
+        n_gaps = n_reslist + 1
+        for (i=1 ; i <= n_gaps ; i++) {
+            g[i] = int(mingap + rand() * (addgap + 1))
         }
+
+        # Adjust each val in gap so that it fulfills criteria
+        gsum = sum_arr(g)
+        if ( gsum < mintot ) {
+            diff = mintot - gsum
+            for (i=1; i<=diff; i++) {
+                j = (i - 1) % n_gaps + 1
+
+                if (g[j] >= mingap + addgap) {
+                    diff++
+                } else {
+                    g[j]++
+                }
+            }
+        } else if (gsum > mintot + addtot) {
+            diff = gsum - (mintot + addtot)
+            for (i=1; i<=diff; i++) {
+                j = (i - 1) % n_gaps + 1
+
+                if (g[j] <= mingap) {
+                    diff++
+                } else {
+                    g[j]--
+                }
+            }
+        }
+
+        # Shuffle gap order
+        PROCINFO["sorted_in"] = "@ind_num_asc"
+        for (i in g) r[rand()] = g[i]
+        for (k in r) g[++n] = r[k]
+
         i = 0
     }
 
@@ -475,6 +510,11 @@ gen_contigs_from_reslist () {
     END {
         if (tries > 10000) exit
         print g[++i]"-"g[i]
+    }
+
+    function sum_arr(a,    i, sum) {
+        for (i in a) sum += a[i]
+        return sum
     }
     '
 }
