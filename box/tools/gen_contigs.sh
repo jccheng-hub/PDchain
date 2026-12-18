@@ -164,8 +164,8 @@ addtot=$(echo "${mintot[1]}-$mintot" | bc)
 # Default gap_range if not specified
 if [[ -z $gap_range ]] ; then
     num_gaps="${#args[@]}"
-    mingap=$(awk "BEGIN { print int(0.5 * ${mintot[1]} / $num_gaps) }")
-    addgap=$(awk "BEGIN { print int(1.5 * ${mintot[1]} / $num_gaps - $mingap) }")
+    mingap=$(echo "0.5 * ${mintot[1]} / $num_gaps" | bc | cut -d. -f1)
+    addgap=$(echo "1.5 * ${mintot[1]} / $num_gaps - $mingap" | bc | cut -d. -f1)
 else
     mingap=($(sed 's/-/ /' <<< $gap_range))
     addgap=$(echo "${mingap[1]}-$mingap" | bc)
