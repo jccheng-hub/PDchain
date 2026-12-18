@@ -82,14 +82,15 @@ optarg () {
 val_opts=(
     addmets             backrub             biasjson            ca_stdev            
     clash_cut           cterm_add           cterm_trim          design_cycles       
-    famiperc            gen0perc            helix_cap           indir               
-    inpaint_seq         inpaint_seq_ch      inpaint_str         inpaint_str_ch      
-    inpdb               loop_cut            mpnn_model          natbias             
-    nbr_resfile_cmd     nterm_add           nterm_trim          omitjson            
-    outdir              poolperc            poolsize            redes_dist          
-    relax_repeats       rfd_ckpt            rog_cut             sheet_cap
-    seg_rmv_chance      select_met          ss_trim             temperature
-    threads             timesteps           tlim                vary_linkers
+    famiperc            gen0perc            helix_cap           helix_trim          
+    indir               inpaint_seq         inpaint_seq_ch      inpaint_str         
+    inpaint_str_ch      inpdb               loop_cut            mpnn_model          
+    natbias             nbr_resfile_cmd     nterm_add           nterm_trim          
+    omitjson            outdir              poolperc            poolsize            
+    redes_dist          relax_repeats       rfd_ckpt            rog_cut             
+    sheet_cap           sheet_trim          seg_rmv_chance      select_met          
+    temperature         threads             timesteps           tlim                
+    vary_linkers                                                                    
 )
 
 bool_opts=(
@@ -104,6 +105,7 @@ bool_opts=(
 cterm_add="0"
 cterm_trim="1"
 famiperc="100"
+helix_trim="2"
 mpnn_model="protein_mpnn"
 nterm_add="0"
 nterm_trim="1"
@@ -111,7 +113,7 @@ outdir="./evolved"
 poolperc="10"
 poolsize="1000"
 relax_repeats="1"
-ss_trim="2"
+sheet_trim="1"
 temperature="0.1"
 threads="1"
 timesteps="15"

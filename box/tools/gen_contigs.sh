@@ -36,17 +36,13 @@ Options for ss usage:
                             Residues on secondary structures are preserved in
                             addition to the RES strings provided.
   --inpdb [str]             Input pdb for determining contigs
-  --ss_trim [int]           If using ss_to_contigs, then trims secondary
-                            structures based on their sequence distance to
-                            loops. Helices are trimmed twice as much.
-                            E.g. --ss_trim 1 with an ss string of LLEEEELL
-                            allows the two E adjacent L to be rediffused. This
-                            effectively treats the ss string as LLLEELLL. If
-                            --ss_trim 2 was used instead, then the ss string is
-                            effectively LLLLLLLL. If the ss_string was LLHHHHLL
-                            with --ss_trim 1, the ss_string will be treated as
-                            LLLLLLLL because helices get trimmed twice as much.
-                            Can specify with range (e.g. --ss_term 2-4)
+  --helix_trim [int]        If using ss_to_contigs, then mask the specified
+                            number of helix residues neighboring loop regions.
+                            E.g. If the ss string is LLHHHHHHLL with a
+                            --helix_trim 2, then the ss_string is converted to
+                            LLLLHHLLLL because the 6-residue helix has two
+                            residues masked from both ends.
+  --sheet_trim [int]        Same as --helix_trim but for beta sheets.
   --nterm_trim [int]        Trim specified number of residues from N terminus.
                             Can specify with range (e.g. --nterm_trim 2-4)
   --cterm_trim [int]        Trim specified number of residues from C terminus.
@@ -57,7 +53,6 @@ Options for ss usage:
                             the strand from both ends until it meets this
                             cutoff.
   --regap                   Redetermine gaps based on default usage.
-                            Preserves all fixed backbones after --ss_trim [int]
 
 General options:
   --vary_linkers [int]      Allow linkers to vary by specified INT
@@ -92,9 +87,9 @@ optarg () {
 
 val_opts=(
     cterm_add           cterm_trim          gap_range           helix_cap           
-    inpdb               nterm_add           nterm_trim          seg_rmv_chance      
-    sheet_cap           ss_trim             tot_range           vary_chance
-    vary_linkers        
+    helix_trim          inpdb               nterm_add           nterm_trim          
+    seg_rmv_chance      sheet_cap           sheet_trim          tot_range           
+    vary_chance         vary_linkers        
 )
 
 bool_opts=(
@@ -104,10 +99,13 @@ bool_opts=(
 
 cterm_add="0"
 cterm_trim="1"
+helix_cap="9999"
+helix_trim="2"
 nterm_add="0"
 nterm_trim="1"
 seg_rmv_chance="0"
-ss_trim="2"
+sheet_cap="9999"
+sheet_trim="1"
 tot_range="180-220"
 vary_chance="50"
 vary_linkers="0"
@@ -150,11 +148,14 @@ collapse_range () {
     }' | shuf -n1
 }
 
-ss_trim=$(collapse_range $ss_trim)
 nterm_add=$(collapse_range $nterm_add)
 cterm_add=$(collapse_range $cterm_add)
 nterm_trim=$(collapse_range $nterm_trim)
 cterm_trim=$(collapse_range $cterm_trim)
+helix_cap=$(collapse_range $helix_cap)
+sheet_cap=$(collapse_range $sheet_cap)
+helix_trim=$(collapse_range $helix_trim)
+sheet_trim=$(collapse_range $sheet_trim)
 
 # Extract mintot and addtot
 mintot=($(sed 's/-/ /' <<< $tot_range))
@@ -163,8 +164,8 @@ addtot=$(echo "${mintot[1]}-$mintot" | bc)
 # Default gap_range if not specified
 if [[ -z $gap_range ]] ; then
     num_gaps="${#args[@]}"
-    mingap="20"
-    addgap=$(echo "${mintot[1]} / $num_gaps" | bc)
+    mingap=$(awk "BEGIN { print int(0.5 * ${mintot[1]} / $num_gaps) }")
+    addgap=$(awk "BEGIN { print int(1.5 * ${mintot[1]} / $num_gaps - $mingap) }")
 else
     mingap=($(sed 's/-/ /' <<< $gap_range))
     addgap=$(echo "${mingap[1]}-$mingap" | bc)
@@ -526,9 +527,10 @@ gen_contigs_from_disicl () {
     local reslist=${@:2}
     local restab=$(dss_disicl_tab $inpdb)
     echo "$restab" |
-    gawk -v reslist="$reslist" -v ss_trim="$ss_trim" \
-         -v nterm_trim="$nterm_trim" -v cterm_trim="$cterm_trim" \
-         -v helix_cap="$helix_cap" -v sheet_cap="$sheet_cap" '
+    awk -v reslist="$reslist" \
+        -v helix_trim="$helix_trim" -v sheet_trim="$sheet_trim" \
+        -v helix_cap="$helix_cap" -v sheet_cap="$sheet_cap" \
+        -v nterm_trim="$nterm_trim" -v cterm_trim="$cterm_trim" '
     BEGIN {
         n = split(reslist, a, " ")
         for (i=1; i<=n; i++) {
@@ -543,53 +545,11 @@ gen_contigs_from_disicl () {
     END {
 
         # Make sure ss structures are not adjacent
-        gsub(/EH/, "LL", ss_str)
-        gsub(/HE/, "LL", ss_str)
+        gsub(/(EH|HE)/, "LL", ss_str)
 
-        # Cap helix / sheet length
-        if (helix_cap || sheet_cap) {
-            n = split(ss_str, a, "")
-            i=1
-            while (i<=n) {
-
-                # Count the number of repeats
-                # i is the current index; j is the final index for this repeat
-                j = i ; while (a[j] == a[i]) j++ ; rep = j - i
-    
-                # Check if helix or sheet
-                if ( (helix_cap && a[i] == "H" && rep > helix_cap + 0) ||
-                     (sheet_cap && a[i] == "E" && rep > sheet_cap + 0) )
-                {
-                    ss_cap = a[i] == "H" ? helix_cap : sheet_cap
-                    cap_trim = int((rep - ss_cap) * 0.5 + 0.5)
-                    min_idx = cap_trim
-                    max_idx = rep - cap_trim + 1
-    
-                    insert = ""
-                    for (k=1; k<=rep; k++) {
-                        if (k <= min_idx || k >= max_idx) {
-                            insert = insert "L"
-                        } else {
-                            insert = insert a[i]
-                        }
-                    }
-
-                    ss_str = substr(ss_str, 1, i - 1) insert substr(ss_str, j)
-                }
-    
-                i = j  # Skip index to end of current repeat
-            }
-        }
-
-        # Trim ss_str string
-        for (i=1; i<=ss_trim; i++) {
-            gsub(/[^L ]L/, "LL", ss_str) ; gsub(/L[^L ]/, "LL", ss_str)
-        }
-
-        # Trim ss_str string for helix one more time
-        for (i=1; i<=ss_trim; i++) {
-            gsub(/HL/, "LL", ss_str) ; gsub(/LH/, "LL", ss_str)
-        }
+        # Trim ss_str
+        for (i=1; i<=helix_trim; i++) gsub(/(HL|LH)/, "LL", ss_str)
+        for (i=1; i<=sheet_trim; i++) gsub(/(EL|LE)/, "LL", ss_str)
 
         # Trim N and C termini
         nterm_trim = nterm_trim + 0
@@ -608,6 +568,39 @@ gen_contigs_from_disicl () {
             term = "" ; for (i=1; i<=cterm_trim; i++) term = term "L"
             gsub(".{" cterm_trim "}$", term, ss_str)
             gsub(".{" cterm_trim "} ", term " ", ss_str)
+        }
+
+        # Cap helix / sheet length
+        n = split(ss_str, a, "")
+        i=1
+        while (i<=n) {
+
+            # Count the number of repeats
+            # i is the current index; j is the final index for this repeat
+            j = i ; while (a[j] == a[i]) j++ ; rep = j - i
+    
+            # Check if helix or sheet
+            if ( (helix_cap != "" && a[i] == "H" && rep > helix_cap + 0) ||
+                 (sheet_cap != "" && a[i] == "E" && rep > sheet_cap + 0) )
+            {
+                ss_cap = a[i] == "H" ? helix_cap : sheet_cap
+                cap_trim = int((rep - ss_cap) * 0.5 + 0.5)
+                min_idx = cap_trim
+                max_idx = rep - cap_trim + 1
+    
+                insert = ""
+                for (k=1; k<=rep; k++) {
+                    if (k <= min_idx || k >= max_idx) {
+                        insert = insert "L"
+                    } else {
+                        insert = insert a[i]
+                    }
+                }
+
+                ss_str = substr(ss_str, 1, i - 1) insert substr(ss_str, j)
+            }
+    
+            i = j  # Skip index to end of current repeat
         }
 
         # Slice in key residues

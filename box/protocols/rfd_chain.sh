@@ -58,12 +58,13 @@ Contigs options:
   --ss_to_contigs           Converts secondary structure in input PDB to contigs
                             used for RFdiffusion. Secondary structure residues
                             are fixed, and loops are rediffused.
-  --ss_trim [int]           If --ss_to_contigs is used, allows the specified
-                            number of ss residues neighboring loops to be
-                            rediffused by RFdiffusion.
-                            E.g. If DSSP string is LLHHHHHLL with --ss_trim 2,
-                            then it would be treated as LLLLHLLLL for
-                            RFdiffusion.
+  --helix_trim [int]        If using ss_to_contigs, then mask the specified
+                            number of helix residues neighboring loop regions.
+                            E.g. If the ss string is LLHHHHHHLL with a
+                            --helix_trim 2, then the ss_string is converted to
+                            LLLLHHLLLL because the 6-residue helix has two
+                            residues masked from both ends.
+  --sheet_trim [int]        Same as --helix_trim but for beta sheets.
   --nterm_add [int]         Number of residues to add to N-terminus.
   --cterm_add [int]         Number of residues to add to C-terminus.
   --nterm_trim [int]        Trim specified number of residues from N terminus.
@@ -180,15 +181,15 @@ val_opts=(
     ca_stdev            clash_cut           cstfile             cterm_add           
     cterm_trim          cyclize_chain       design_cycles       fix_ca_stdev        
     fix_stdev           fixbbres            fixedres            gap_range           
-    helix_cap           indir               inpaint_seq         inpaint_seq_ch      
-    inpaint_str         inpaint_str_ch      inpdb               lig_stdev           
-    ligname             loop_cut            mpnn_model          natbias             
-    nbr_dist            nbr_resfile_cmd     noise_scale         nterm_add           
-    nterm_trim          numdes              omitjson            outprefix           
-    ppi_hotspots        redesres            relax_repeats       rfd_ckpt            
-    rog_cut             sheet_cap           seg_rmv_chance      select_met
-    ss_trim             temperature         threads             timesteps
-    tot_range           vary_linkers                                                                    
+    helix_cap           helix_trim          indir               inpaint_seq         
+    inpaint_seq_ch      inpaint_str         inpaint_str_ch      inpdb               
+    lig_stdev           ligname             loop_cut            mpnn_model          
+    natbias             nbr_dist            nbr_resfile_cmd     noise_scale         
+    nterm_add           nterm_trim          numdes              omitjson            
+    outprefix           ppi_hotspots        redesres            relax_repeats       
+    rfd_ckpt            rog_cut             sheet_cap           sheet_trim          
+    seg_rmv_chance      select_met          temperature         threads
+    timesteps           tot_range           vary_linkers        
 )
 
 bool_opts=(
@@ -203,8 +204,7 @@ ca_stdev="1"
 cterm_add="0"
 cterm_trim="1"
 design_cycles="3"
-gap_range="20-100"
-helix_cap="20"
+helix_trim="2"
 loop_cut="9999"
 mpnn_model="protein_mpnn"
 noise_scale="0.5"
@@ -215,9 +215,8 @@ outprefix="outputs/rfd_des"
 paramsdir="$pixiroot/box/params"
 relax_repeats="1"
 rog_cut="9999"
-sheet_cap="10"
 select_met="min:fin_reu"
-ss_trim="2"
+sheet_trim="1"
 temperature="0.1"
 threads="1"
 timesteps="15"
@@ -401,7 +400,7 @@ rfd_chain () {
     [[ -z $contigs ]] && {
         echo "No contigs were provided. Generating contigs..."
         [[ -n $inpdb && $partial == 1 ]] && {
-            local contigs_opts+=("--ss_to_contigs" "--ss_trim 100" "--vary_linkers 0")
+            local contigs_opts+=("--ss_to_contigs --helix_cap 0 --sheet_cap 0 --vary_linkers 0")
         }
         echo "Executing command: gen_contigs $fixbbres ${contigs_opts[@]} ${all_opts[@]}"
         local contigs=$(gen_contigs $fixbbres ${contigs_opts[@]} ${all_opts[@]})
@@ -537,7 +536,7 @@ rfd_chain () {
                 END { for (chri in check) { print chri } }
             ' $inpdb | sort -k1,1.1 -k1.2n | paste -sd ' ')
         }
-        local contigs=$(gen_contigs $fixbbres --inpdb $inpdb --ss_trim 100 --ss_to_contigs --vary_linkers 0)
+        local contigs=$(gen_contigs $fixbbres --inpdb $inpdb --ss_to_contigs --helix_cap 0 --sheet_cap 0 --vary_linkers 0)
     else
         eval "
             $pixirun rfdiffusion rfdiffusion \
@@ -566,7 +565,7 @@ rfd_chain () {
                 cut -d: -f2 | paste -sd ' '
             )
             local re_contigs=$( 
-                gen_contigs $newfixbb --ss_to_contigs --ss_trim 100 --vary_linkers 0 --inpdb $step1/Diffused_0.pdb
+                gen_contigs $newfixbb --ss_to_contigs --helix_cap 0 --sheet_cap 0 --vary_linkers 0 --inpdb $step1/Diffused_0.pdb
             )
         else
             # Without fixed residues, get contigs string that matches the exact length of the first chain
