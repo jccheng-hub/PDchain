@@ -156,6 +156,7 @@ helix_cap=$(collapse_range $helix_cap)
 sheet_cap=$(collapse_range $sheet_cap)
 helix_trim=$(collapse_range $helix_trim)
 sheet_trim=$(collapse_range $sheet_trim)
+seg_rmv_chance=$(collapse_range $seg_rmv_chance)
 
 # Extract mintot and addtot
 mintot=($(sed 's/-/ /' <<< $tot_range))
